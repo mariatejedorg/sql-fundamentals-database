@@ -6,6 +6,7 @@
 ![SQL](https://img.shields.io/badge/SQL-documented%20queries-4479A1?logo=postgresql&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Plotly](https://img.shields.io/badge/Plotly-dashboard-3F4F75?logo=plotly&logoColor=white)
+![tests](https://github.com/mariatejedorg/sql-fundamentals-database/actions/workflows/tests.yml/badge.svg)
 
 ---
 
@@ -80,6 +81,15 @@ On completion, the console prints each query with its business objective and res
 
 ### A note on SSL certificates
 Same mechanism as in the other projects in this portfolio: if `yfinance` fails with `CERTIFICATE_VERIFY_FAILED` (typical with antivirus software that inspects HTTPS traffic, e.g. Norton), `src/data.py` automatically uses a local certificate bundle at `.certs/cacert.pem` if present.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+They build a five-company database in a temporary folder and check the schema constraints and each of the four SQL queries against results worked out by hand, and against the same question answered in pandas. The tests run offline on synthetic data: they never download anything and never write into `outputs/` or `data/`.
 
 ## The 4 queries
 
