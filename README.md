@@ -100,6 +100,10 @@ They build a five-company database in a temporary folder and check the schema co
 | `03_evolucion_metrica_por_sector.sql` | Total market cap and average P/E by sector | `GROUP BY` + `AVG`/`SUM` — direct contrast with `WHERE` |
 | `04_rentabilidad_reciente_por_empresa.sql` | Each company's recent return, cross-referenced with its P/E | Real `JOIN` between `empresas` and `precios_historicos` |
 
+## Correction (December 2026)
+
+The schema declared `FOREIGN KEY (ticker) REFERENCES empresas(ticker)`, but SQLite only enforces foreign keys on connections that run `PRAGMA foreign_keys = ON`: the setting is off by default and is not stored in the database file. Neither the loader nor the queries ran it, so a price for a ticker missing from `empresas` would have been accepted silently. Every connection now goes through `build_db.connect`, which turns the check on. The rebuilt database has no orphan rows (`PRAGMA foreign_key_check` is empty: 18 companies, 2,328 prices), so the query results below do not change; tests check that an orphan price is rejected, both on insert and when building the database.
+
 ## Results
 _(snapshot as of the run date; 18 companies across 9 sectors)_
 

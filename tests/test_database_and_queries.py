@@ -51,7 +51,7 @@ def db_path(tmp_path, monkeypatch):
 
 @pytest.fixture
 def conn(db_path):
-    connection = sqlite3.connect(db_path)
+    connection = build_db.connect(db_path)
     yield connection
     connection.close()
 
@@ -91,17 +91,36 @@ def test_name_and_sector_are_mandatory(conn):
         conn.execute("INSERT INTO empresas (ticker, nombre) VALUES ('ZZZ', 'Sin sector')")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "El esquema declara FOREIGN KEY (ticker) REFERENCES empresas, pero SQLite no "
-        "comprueba las claves foráneas salvo que la conexión ejecute PRAGMA foreign_keys = ON, "
-        "y ni build_db ni queries lo hacen: hoy se acepta un precio huérfano. Ver Hallazgos (H3)."
-    ),
-)
 def test_a_price_for_an_unknown_ticker_is_rejected(conn):
+    """H3: las conexiones del proyecto activan PRAGMA foreign_keys."""
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO precios_historicos VALUES ('NO_EXISTE', '2024-01-01', 1.0)")
+
+
+def test_the_built_database_has_no_orphan_rows_and_enforces_foreign_keys(db_path):
+    with build_db.connect(db_path) as connection:
+        assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_building_with_a_price_for_an_unknown_company_fails(db_path):
+    orphan = pd.concat([PRECIOS, pd.DataFrame([{**PRECIOS.iloc[0].to_dict(), "ticker": "NO_EXISTE"}])], ignore_index=True)
+
+    # pandas envuelve el IntegrityError de SQLite en su propio DatabaseError.
+    with pytest.raises((sqlite3.IntegrityError, pd.errors.DatabaseError)) as error:
+        build_db.build_database(EMPRESAS, orphan)
+
+    assert "FOREIGN KEY constraint failed" in f"{error.value} {error.value.__cause__}"
+
+
+def test_queries_open_their_connection_with_foreign_keys_on(db_path, monkeypatch):
+    seen = []
+    real_run_query = queries.run_query
+    monkeypatch.setattr(queries, "run_query", lambda c, f: (seen.append(c.execute("PRAGMA foreign_keys").fetchone()[0]), real_run_query(c, f))[1])
+
+    queries.run_all_queries(db_path)
+
+    assert seen and set(seen) == {1}
 
 
 # --------------------------------------------------- 01: ranking de PER

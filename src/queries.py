@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from build_db import connect
+
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 
 QUERY_FILES = [
@@ -34,7 +36,7 @@ def run_query(conn: sqlite3.Connection, filename: str) -> tuple[str, pd.DataFram
 
 
 def run_all_queries(db_path: Path) -> list[dict]:
-    conn = sqlite3.connect(db_path)
+    conn = connect(db_path)
     try:
         results = []
         for filename in QUERY_FILES:
